@@ -130,10 +130,28 @@ document.addEventListener('dragover',e=>e.preventDefault());document.addEventLis
 render();
 restoreFolder();
 
-$('updates').onclick=()=>api.checkUpdates();
+
 
 $('minWindow').onclick=()=>api.windowControl('minimize');
 $('maxWindow').onclick=()=>api.windowControl('maximize');
 $('closeWindow').onclick=()=>api.windowControl('close');
 
 $('settings').onclick=()=>$('settingsDialog').showModal();
+
+const updateDialog=$('updateDialog');
+window.updates.onState(state=>{
+ if(state.stage==='current')return;
+ if(!updateDialog.open)updateDialog.showModal();
+ $('updateButtons').hidden=state.stage!=='available';
+ $('updateProgressArea').hidden=!['downloading','installing'].includes(state.stage);
+ $('dismissUpdate').hidden=state.stage!=='error';
+ updateDialog.oncancel=e=>{if(state.stage==='downloading'||state.stage==='installing')e.preventDefault()};
+ if(state.stage==='available'){$('updateTitle').textContent='Доступне оновлення';$('updateText').textContent='Версія '+state.version+' готова до встановлення.'}
+ if(state.stage==='downloading'){$('updateTitle').textContent='Оновлення Framefold';$('updateText').textContent='Завантаження оновлення…';
+  if(window.updates.platform==='darwin'){$('updateProgress').removeAttribute('value');$('updatePercent').textContent='Підготовка'}
+  else{$('updateProgress').value=state.percent||0;$('updatePercent').textContent=(state.percent||0)+'%'}}
+ if(state.stage==='installing'){$('updateTitle').textContent='Встановлення';$('updateText').textContent='Framefold автоматично перезапуститься.';$('updateProgress').value=100;$('updatePercent').textContent='100%'}
+ if(state.stage==='error'){$('updateTitle').textContent='Не вдалося оновити';$('updateText').textContent=state.message}
+});
+$('beginUpdate').onclick=()=>window.updates.begin();
+$('laterUpdate').onclick=$('dismissUpdate').onclick=()=>updateDialog.close();
