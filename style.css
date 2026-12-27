@@ -93,3 +93,6 @@ header{flex-shrink:0}
 #updatePercent{font-size:12px;font-variant-numeric:tabular-nums}
 #updateButtons{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}
 #beginUpdate{background:#087b62;color:white;border-color:#087b62}
+
+.captureTime{font-size:11px;color:#aab2bf;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+:root[data-theme="light"] .captureTime{color:#526074}
