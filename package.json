@@ -1,6 +1,6 @@
 {
   "name": "framefold",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "description": "Cross-platform photo culling and metadata workspace",
   "main": "main.js",
   "scripts": {
@@ -8,18 +8,18 @@
     "start": "electron .",
     "ports": "electron-builder --dir",
     "dist": "electron-builder",
-    "portable": "electron-builder --win portable --publish never",
     "mac": "electron-builder --mac zip dmg --publish never",
     "test:theme": "node test-theme.cjs",
     "test:folder": "node test-last-folder.cjs",
     "releaseBuild": "electron-builder --publish never",
     "clean:dist": "node scripts/clean-dist.cjs",
     "icons": "node scripts/generate-icons.cjs",
-    "preportable": "node scripts/clean-dist.cjs",
     "premac": "node scripts/clean-dist.cjs",
     "predist": "node scripts/clean-dist.cjs",
     "preports": "node scripts/clean-dist.cjs",
-    "prereleaseBuild": "node scripts/clean-dist.cjs"
+    "prereleaseBuild": "node scripts/clean-dist.cjs",
+    "windows": "electron-builder --win nsis --x64 --publish never",
+    "prewindows": "node scripts/clean-dist.cjs"
   },
   "keywords": [],
   "author": "Framefold contributors",
@@ -48,8 +48,7 @@
     ],
     "win": {
       "target": [
-        "nsis",
-        "portable"
+        "nsis"
       ],
       "icon": "assets/icon.ico"
     },
@@ -78,10 +77,10 @@
       }
     ],
     "nsis": {
-      "artifactName": "Framefold-${version}-setup.exe"
-    },
-    "portable": {
-      "artifactName": "Framefold-${version}-portable.exe"
+      "artifactName": "Framefold-${version}-setup.exe",
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true
     },
     "electronUpdaterCompatibility": ">= 2.16",
     "files": [

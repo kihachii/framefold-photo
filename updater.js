@@ -11,6 +11,10 @@ function setup(){
   updater.on('error',e=>console.error('Sparkle:',e.error.message));
   sparkleStart=updater.start().then(()=>updater).catch(e=>{console.error('Sparkle startup:',e.message);return null});return
  }
+ if(process.platform==='win32'&&app.isPackaged&&!portable()){
+  // Keep updates in the current folder even when the user has moved it.
+  autoUpdater.installDirectory=path.dirname(process.execPath);
+ }
  autoUpdater.autoDownload=false;autoUpdater.autoInstallOnAppQuit=false;autoUpdater.on('error',e=>console.error('Updater:',e.message))
 }
 async function message(options){return dialog.showMessageBox(options)}
