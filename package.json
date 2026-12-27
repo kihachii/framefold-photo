@@ -1,6 +1,6 @@
 {
   "name": "framefold",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "description": "Cross-platform photo culling and metadata workspace",
   "main": "main.js",
   "scripts": {
@@ -12,7 +12,14 @@
     "mac": "electron-builder --mac zip dmg --publish never",
     "test:theme": "node test-theme.cjs",
     "test:folder": "node test-last-folder.cjs",
-    "releaseBuild": "electron-builder --publish never"
+    "releaseBuild": "electron-builder --publish never",
+    "clean:dist": "node scripts/clean-dist.cjs",
+    "icons": "node scripts/generate-icons.cjs",
+    "preportable": "node scripts/clean-dist.cjs",
+    "premac": "node scripts/clean-dist.cjs",
+    "predist": "node scripts/clean-dist.cjs",
+    "preports": "node scripts/clean-dist.cjs",
+    "prereleaseBuild": "node scripts/clean-dist.cjs"
   },
   "keywords": [],
   "author": "Framefold contributors",
@@ -43,7 +50,8 @@
       "target": [
         "nsis",
         "portable"
-      ]
+      ],
+      "icon": "assets/icon.ico"
     },
     "mac": {
       "target": [
@@ -59,7 +67,8 @@
         "SUAutomaticallyUpdate": false,
         "SUAllowsAutomaticUpdates": true,
         "SUScheduledCheckInterval": 86400
-      }
+      },
+      "icon": "assets/icon.icns"
     },
     "publish": [
       {

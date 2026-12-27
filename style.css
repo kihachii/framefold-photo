@@ -35,3 +35,5 @@ h3{font-size:11px;letter-spacing:1.3px}
 .filename{font-size:13px}
 header{flex-shrink:0}
 @media(max-width:1050px){header{padding:0 12px;gap:6px}.brand{margin-right:8px}header button{padding:8px}aside{width:185px}footer span:last-child{display:none}}
+
+.brandIcon{width:32px;height:32px;vertical-align:middle;border-radius:8px;margin-right:4px}.brand small{margin-left:40px}
