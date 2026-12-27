@@ -1,6 +1,6 @@
 {
   "name": "framefold",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Cross-platform photo culling and metadata workspace",
   "main": "main.js",
   "scripts": {
@@ -19,6 +19,7 @@
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
+    "electron-sparkle": "^0.2.0",
     "electron-updater": "^6.8.11",
     "exiftool-vendored": "^39.6.0",
     "semver": "^7.8.6",
@@ -35,7 +36,8 @@
     "asarUnpack": [
       "node_modules/exiftool-vendored*/**",
       "node_modules/sharp/**",
-      "node_modules/@img/**"
+      "node_modules/@img/**",
+      "node_modules/electron-sparkle/dist/*.node"
     ],
     "win": {
       "target": [
@@ -49,7 +51,15 @@
         "dmg"
       ],
       "category": "public.app-category.photography",
-      "artifactName": "Framefold-${version}-mac-${arch}.${ext}"
+      "artifactName": "Framefold-${version}-mac-${arch}.${ext}",
+      "extendInfo": {
+        "SUFeedURL": "https://github.com/kihachii/framefold-photo/releases/latest/download/appcast.xml",
+        "SUPublicEDKey": "dbv1s8F2oTfI3ns6yZctNX7kj0TgD3TEe3q/8jc3Jh4=",
+        "SUEnableAutomaticChecks": true,
+        "SUAutomaticallyUpdate": false,
+        "SUAllowsAutomaticUpdates": true,
+        "SUScheduledCheckInterval": 86400
+      }
     },
     "publish": [
       {
@@ -72,7 +82,8 @@
       "!.github/**",
       "!dist/**",
       "!startup.*"
-    ]
+    ],
+    "afterPack": "electron-sparkle/electron-builder"
   },
   "repository": {
     "type": "git",

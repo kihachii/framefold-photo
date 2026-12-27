@@ -87,12 +87,15 @@ jobs:
         with:
           path: artifacts
       - name: Prepare release
+        env:
+          SPARKLE_ED25519_KEY: ${{ secrets.SPARKLE_ED25519_KEY }}
         run: |
           test "${GITHUB_REF_NAME}" = "v$(node -p "require('./package.json').version")"
           mkdir release
           cp artifacts/windows/* release/
           find artifacts/mac-arm64 artifacts/mac-x64 -type f ! -name latest-mac.yml -exec cp {} release/ \;
           node scripts/merge-mac.cjs artifacts/mac-arm64 artifacts/mac-x64 release
+          node scripts/make-appcast.cjs release "$(node -p "require('./package.json').version")"
           test -f release/latest.yml && test -f release/latest-mac.yml
       - name: Publish release
         env:

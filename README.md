@@ -4,9 +4,9 @@
 
 Застосунок перевіряє GitHub Releases після запуску. Кнопка «Оновлення» запускає перевірку вручну. Після підтвердження завантажується нова версія та пропонується перезапуск.
 
-Windows NSIS і підписані macOS-збірки використовують electron-updater. Windows Portable завантажує EXE з релізу, перевіряє SHA-256 з GitHub і після перезапуску замінює файл. Попередній EXE залишається поруч із суфіксом `.backup-*`. Для заміни потрібен доступ на запис до папки. Непідписана macOS-збірка пропонує відкрити сторінку релізу для ручного встановлення.
+Windows NSIS використовує electron-updater. Windows Portable завантажує EXE з релізу, перевіряє SHA-256 з GitHub і після перезапуску замінює файл. Попередній EXE залишається поруч із суфіксом `.backup-*`. Для заміни потрібен доступ на запис до папки. macOS використовує Sparkle через electron-sparkle, appcast і перевірку підпису Ed25519.
 
-GitHub Actions збирає Windows x64, macOS Apple Silicon та Intel за тегом `vX.Y.Z`, який має збігатися з версією в `package.json`. Для автоматичного встановлення на macOS потрібен сертифікат Developer ID Application. У GitHub Actions Secrets налаштуйте `MAC_CSC_LINK`, `MAC_CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` для підпису й нотаризації. Без сертифіката CI створює непідписані macOS-збірки для ручного встановлення.
+GitHub Actions збирає Windows x64, macOS Apple Silicon та Intel за тегом `vX.Y.Z`, який має збігатися з версією в `package.json`. Ключ Sparkle зберігається в GitHub Actions Secret `SPARKLE_ED25519_KEY`. Для підпису застосунку й нотаризації macOS налаштуйте `MAC_CSC_LINK`, `MAC_CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`. Без сертифіката Developer ID застосунок не матиме підпису розробника й нотаризації.
 
 Портативний Electron-застосунок для перегляду й відбору фотографій. Інтерфейс українською.
 

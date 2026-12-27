@@ -3,13 +3,16 @@ const {autoUpdater}=require('electron-updater');
 const semver=require('semver'),fs=require('node:fs/promises'),path=require('node:path'),crypto=require('node:crypto');
 const {pipeline}=require('node:stream/promises'),{Readable}=require('node:stream'),{spawn}=require('node:child_process');
 const repo='kihachii/framefold-photo';
-let busy=false;
-async function macSigned(){
- if(process.platform!=='darwin')return true;
- return new Promise(resolve=>require('node:child_process').execFile('/usr/bin/codesign',['-dv','--verbose=4',app.getPath('exe')],(error,stdout,stderr)=>resolve(!error&&/Authority=Developer ID Application:/.test(stderr))));
-}
+let busy=false,sparkleStart;
 const portable=()=>process.platform==='win32'&&!!process.env.PORTABLE_EXECUTABLE_FILE;
-function setup(){autoUpdater.autoDownload=false;autoUpdater.autoInstallOnAppQuit=false;autoUpdater.on('error',e=>console.error('Updater:',e.message))}
+function setup(){
+ if(process.platform==='darwin'&&app.isPackaged){
+  const {updater}=require('electron-sparkle');
+  updater.on('error',e=>console.error('Sparkle:',e.error.message));
+  sparkleStart=updater.start().then(()=>updater).catch(e=>{console.error('Sparkle startup:',e.message);return null});return
+ }
+ autoUpdater.autoDownload=false;autoUpdater.autoInstallOnAppQuit=false;autoUpdater.on('error',e=>console.error('Updater:',e.message))
+}
 async function message(options){return dialog.showMessageBox(options)}
 async function portableRelease(){
  const r=await fetch('https://api.github.com/repos/'+repo+'/releases/latest',{headers:{Accept:'application/vnd.github+json','User-Agent':'Framefold'},signal:AbortSignal.timeout(15000)});
@@ -38,15 +41,17 @@ function installPortable(file){
 }
 async function checkUpdates(manual=false){
  if(busy)return;if(!app.isPackaged){if(manual)await message({type:'info',message:'Оновлення доступні в упакованій версії.'});return}
+ if(process.platform==='darwin'){
+  const sparkle=await sparkleStart;
+  if(sparkle){if(manual)sparkle.checkForUpdates();else sparkle.checkForUpdatesInBackground()}
+  else if(manual)await message({type:'error',message:'Не вдалося запустити Sparkle.'});
+  return
+ }
  busy=true;try{
  let version,asset;
  if(portable()){let release=await portableRelease();if(release){version=release.version;asset=release.asset}}
  else{let result=await autoUpdater.checkForUpdates();if(result?.updateInfo&&semver.gt(result.updateInfo.version,app.getVersion()))version=result.updateInfo.version}
  if(!version){if(manual)await message({type:'info',message:'Встановлено актуальну версію.'});return}
- if(process.platform==='darwin'&&!await macSigned()){
- const answer=await message({type:'info',title:'Оновлення Framefold',message:'Доступна версія '+version,detail:'Для цієї збірки потрібне ручне встановлення з GitHub.',buttons:['Відкрити реліз','Пізніше'],cancelId:1});
- if(answer.response===0)await shell.openExternal('https://github.com/'+repo+'/releases/latest');return
- }
  const answer=await message({type:'info',title:'Оновлення Framefold',message:'Доступна версія '+version,detail:'Завантажити й встановити оновлення?',buttons:['Оновити','Пізніше'],defaultId:0,cancelId:1});
  if(answer.response!==0)return;
  if(portable()){let file=await downloadPortable(asset,version);let ready=await message({type:'info',message:'Оновлення завантажено',detail:'Програма закриється та запуститься знову.',buttons:['Перезапустити','Пізніше'],cancelId:1});if(ready.response===0)installPortable(file)}
