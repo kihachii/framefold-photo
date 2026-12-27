@@ -31,7 +31,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-15
+          - runner: macos-15-intel
             arch: arm64
           - runner: macos-15-intel
             arch: x64
@@ -44,6 +44,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - name: Install Apple Silicon native dependencies
+        if: matrix.arch == 'arm64'
+        run: npm ci --cpu=arm64 --os=darwin
       - name: Build macOS
         env:
           MAC_CERT: ${{ secrets.MAC_CSC_LINK }}
