@@ -1,21 +1,34 @@
-const {app,dialog,shell}=require('electron');
+const {app,dialog,powerMonitor}=require('electron');
 const {autoUpdater}=require('electron-updater');
 const semver=require('semver'),fs=require('node:fs/promises'),path=require('node:path'),crypto=require('node:crypto');
 const {pipeline}=require('node:stream/promises'),{Readable}=require('node:stream'),{spawn}=require('node:child_process');
 const repo='kihachii/framefold-photo';
-let busy=false,sparkleStart;
+let busy=false,sparkleStart,restartTimer;
+function restartWhenIdle(install){
+ if(restartTimer)return;
+ restartTimer=setInterval(()=>{
+  try{
+   if(powerMonitor.getSystemIdleTime()<60)return;
+   clearInterval(restartTimer);restartTimer=null;install();
+  }catch(e){console.error('Automatic restart:',e.message)}
+ },15000);
+ restartTimer.unref?.();
+}
 const portable=()=>process.platform==='win32'&&!!process.env.PORTABLE_EXECUTABLE_FILE;
 function setup(){
  if(process.platform==='darwin'&&app.isPackaged){
   const {updater}=require('electron-sparkle');
   updater.on('error',e=>console.error('Sparkle:',e.error.message));
-  sparkleStart=updater.start().then(()=>updater).catch(e=>{console.error('Sparkle startup:',e.message);return null});return
+  updater.on('update-downloaded',()=>restartWhenIdle(()=>app.quit()));
+  sparkleStart=updater.start().then(()=>{updater.setAutomaticallyChecksForUpdates(true);updater.setAutomaticallyDownloadsUpdates(true);return updater}).catch(e=>{console.error('Sparkle startup:',e.message);return null});return
  }
  if(process.platform==='win32'&&app.isPackaged&&!portable()){
   // Keep updates in the current folder even when the user has moved it.
   autoUpdater.installDirectory=path.dirname(process.execPath);
  }
- autoUpdater.autoDownload=false;autoUpdater.autoInstallOnAppQuit=false;autoUpdater.on('error',e=>console.error('Updater:',e.message))
+ autoUpdater.autoDownload=!portable();autoUpdater.autoInstallOnAppQuit=!portable();
+ autoUpdater.on('error',e=>console.error('Updater:',e.message));
+ if(!portable())autoUpdater.on('update-downloaded',()=>restartWhenIdle(()=>autoUpdater.quitAndInstall(true,true)));
 }
 async function message(options){return dialog.showMessageBox(options)}
 async function portableRelease(){
@@ -50,6 +63,14 @@ async function checkUpdates(manual=false){
   if(sparkle){if(manual)sparkle.checkForUpdates();else sparkle.checkForUpdatesInBackground()}
   else if(manual)await message({type:'error',message:'Не вдалося запустити Sparkle.'});
   return
+ }
+ if(process.platform==='win32'&&!portable()){
+  busy=true;try{
+   const result=await autoUpdater.checkForUpdates();
+   if(manual&&(!result?.updateInfo||!semver.gt(result.updateInfo.version,app.getVersion())))
+    await message({type:'info',message:'Встановлено актуальну версію.'});
+  }catch(e){console.error('Update failed:',e.message);if(manual)await message({type:'error',message:'Не вдалося перевірити оновлення',detail:e.message})}
+  finally{busy=false}return
  }
  busy=true;try{
  let version,asset;

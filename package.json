@@ -1,6 +1,6 @@
 {
   "name": "framefold",
-  "version": "0.2.7",
+  "version": "0.2.8",
   "description": "Cross-platform photo culling and metadata workspace",
   "main": "main.js",
   "scripts": {
@@ -63,7 +63,7 @@
         "SUFeedURL": "https://github.com/kihachii/framefold-photo/releases/latest/download/appcast.xml",
         "SUPublicEDKey": "dbv1s8F2oTfI3ns6yZctNX7kj0TgD3TEe3q/8jc3Jh4=",
         "SUEnableAutomaticChecks": true,
-        "SUAutomaticallyUpdate": false,
+        "SUAutomaticallyUpdate": true,
         "SUAllowsAutomaticUpdates": true,
         "SUScheduledCheckInterval": 86400
       },
