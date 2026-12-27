@@ -135,3 +135,5 @@ $('updates').onclick=()=>api.checkUpdates();
 $('minWindow').onclick=()=>api.windowControl('minimize');
 $('maxWindow').onclick=()=>api.windowControl('maximize');
 $('closeWindow').onclick=()=>api.windowControl('close');
+
+$('settings').onclick=()=>$('settingsDialog').showModal();
