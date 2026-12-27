@@ -1,0 +1,104 @@
+const $=id=>document.getElementById(id), api=window.frame;
+const palette=['#777f8d','#e76868','#eaa35b','#e4c85a','#68bb80','#62a8e8','#a68ae4','#dc82b3'];
+const names=['Без кольору','Червоний','Помаранчевий','Жовтий','Зелений','Синій','Фіолетовий','Рожевий'];
+let tabs=[],tab=null,filter='all',reverse=false,selected=new Set(),anchor=null,view=null,visible=[],seq=0;
+const el=(tag,cls,txt)=>{let e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e};
+const status=s=>$('status').textContent=s;
+const lastFolderKey='framefold-last-folder';
+function rememberFolder(t){if(!t)return;try{localStorage.setItem(lastFolderKey,JSON.stringify({root:t.root,recursive:t.recursive}))}catch{}}
+async function restoreFolder(){try{let saved=JSON.parse(localStorage.getItem(lastFolderKey)||'null');if(!saved?.root)return;
+ $('recursive').checked=!!saved.recursive;let ok=await openFolder(saved.root,!!saved.recursive,true);if(ok===false)status('Остання папка недоступна. Виберіть іншу папку.');
+ }catch{}}
+
+const observer=new IntersectionObserver(entries=>{for(const e of entries)if(e.isIntersecting){observer.unobserve(e.target);loadThumb(e.target)}},{root:$('workspace'),rootMargin:'400px'});
+let thumbQueue=[],thumbActive=0;
+function loadThumb(node){thumbQueue.push(node);pumpThumbs()}
+function pumpThumbs(){if(view)return;while(thumbActive<4&&thumbQueue.length){let node=thumbQueue.shift();if(!node.isConnected)continue;thumbActive++;
+ (async()=>{let data=await api.preview(node.dataset.path,420);if(data&&node.isConnected){let im=el('img');im.decoding='async';im.src=data;node.replaceChildren(im)}})().catch(()=>{}).finally(()=>{thumbActive--;pumpThumbs()})}}
+
+async function openFolder(root,recursive=$('recursive').checked,newTab=true){
+ if(!root){let r=await api.choose('folder');if(!r.length)return;root=r[0]}
+ let id=++seq;status('Читання папки…');try{let files=await api.scan(root,recursive);if(id!==seq)return;
+ let t={root,files,recursive};if(newTab||!tab){tabs.push(t)}else{tabs[tabs.indexOf(tab)]=t}tab=t;rememberFolder(t);selected.clear();anchor=null;closeView();render();hydrate(files,id);status('Знайдено файлів: '+files.length);return true
+ }catch(e){status('Помилка: '+e.message);return false}
+}
+async function hydrate(files,id){let cursor=0;async function worker(){while(cursor<files.length&&id===seq){let f=files[cursor++];if(f.rating!==undefined||f.color!==undefined)continue;let m=await api.ratingInfo(f.path);if(id!==seq)break;for(let [k,v] of Object.entries(m))if(f[k]===undefined)f[k]=v;if(id===seq){let card=[...document.querySelectorAll('.card')].find(c=>c.dataset.path===f.path);if(card){let stars=card.querySelector('.stars');if(stars)stars.textContent='★'.repeat(f.rating||0)||'☆☆☆☆☆';if(f.color&&!card.querySelector('.dot')){let d=el('i','dot');d.style.background=palette[f.color];card.querySelector('.sub').append(d)}}}}}await Promise.all(Array.from({length:4},worker));if(id===seq&&(filter==='rated'||filter.startsWith('color')||$('sort').value==='rating'||$('sort').value==='color'))render()}
+function renderTabs(){$('tabs').replaceChildren();tabs.forEach((t,i)=>{let b=el('button','tab'+(t===tab?' on':''),t.root.split(/[\\/]/).filter(Boolean).pop()||t.root);b.title=t.root;b.onclick=()=>{tab=t;rememberFolder(t);$('recursive').checked=t.recursive;selected.clear();closeView();render()};b.oncontextmenu=e=>{e.preventDefault();tabs.splice(i,1);if(tab===t)tab=tabs[Math.max(0,i-1)]||null;selected.clear();closeView();render()};$('tabs').append(b)})}
+function render(){renderTabs();$('folder').textContent=tab?.root||'';$('total').textContent=tab?.files.length||0;
+ let q=$('search').value.toLowerCase();visible=(tab?.files||[]).filter(f=>f.name.toLowerCase().includes(q)&&(filter==='all'||filter==='rated'&&f.rating>0||filter==='tagged'&&f.tagged||filter===f.kind||filter==='color'+f.color));
+ let key=$('sort').value;visible.sort((a,b)=>{let x=a[key]??(key==='name'?'':0),y=b[key]??(key==='name'?'':0);return (typeof x==='string'?x.localeCompare(y,undefined,{numeric:true}):x-y)*(reverse?-1:1)||a.name.localeCompare(b.name,undefined,{numeric:true})});
+ observer.disconnect();thumbQueue=[];let grid=$('grid');grid.replaceChildren();$('empty').hidden=!!visible.length;$('empty').querySelector('h2').textContent=tab?'Немає файлів для показу':'Робочий простір фотографа';
+ for(const f of visible){let card=el('div','card'+(selected.has(f.path)?' selected':''));card.dataset.path=f.path;let thumb=el('div','thumb',f.kind==='video'?'▷ VIDEO':f.kind==='raw'?'RAW':'▧');thumb.dataset.path=f.path;let text=el('div','cardtext');text.append(el('div','filename',f.name));let sub=el('div','sub');sub.append(el('span','stars','★'.repeat(f.rating||0)||'☆☆☆☆☆'));if(f.color){let d=el('i','dot');d.style.background=palette[f.color];sub.append(d)}sub.append(el('span','',f.ext.toUpperCase()));text.append(sub);card.append(thumb,text);if(f.tagged)card.append(el('span','tag','⚑'));
+ card.onclick=e=>select(f,e);card.ondblclick=()=>showView(f);grid.append(card);observer.observe(thumb)}
+ document.querySelectorAll('[data-filter]').forEach(b=>b.classList.toggle('active',b.dataset.filter===filter));document.querySelectorAll('[data-color]').forEach(b=>b.classList.toggle('active','color'+b.dataset.color===filter));status('Показано '+visible.length+' · Вибрано '+selected.size)
+}
+function select(f,e={}){if(e.shiftKey&&anchor){let a=visible.findIndex(x=>x.path===anchor),b=visible.indexOf(f);if(a>=0){if(!e.ctrlKey&&!e.metaKey)selected.clear();visible.slice(Math.min(a,b),Math.max(a,b)+1).forEach(x=>selected.add(x.path))}}else if(e.ctrlKey||e.metaKey){selected.has(f.path)?selected.delete(f.path):selected.add(f.path);anchor=f.path}else{selected=new Set([f.path]);anchor=f.path}
+ document.querySelectorAll('.card').forEach(c=>c.classList.toggle('selected',selected.has(c.dataset.path)));status('Вибрано '+selected.size)}
+async function mark(patch){if(!selected.size&&view)selected.add(view.path);if(!selected.size)return;let paths=[...selected];await api.annotate(paths,patch);for(let t of tabs)for(let f of t.files)if(selected.has(f.path))Object.assign(f,patch);render();if(view)updateViewMeta()}
+function updateViewMeta(){if(view)$('viewmeta').textContent=view.name+' · '+('★'.repeat(view.rating||0))+' · '+names[view.color||0]}
+// Keep decoded images alive so adjacent frames can be displayed immediately.
+const decoded=new Map(), pending=new Map();
+let viewRequest=0,preloadQueue=[],preloadRunning=false,lastIndex=-1;
+const previewSize=()=>Math.min(4096,Math.max(1600,Math.ceil(Math.max($('workspace').clientWidth,$('workspace').clientHeight)*window.devicePixelRatio/256)*256));
+const imageKey=(f,size)=>f.path+'|'+f.mtime+'|'+size;
+function touch(key){let entry=decoded.get(key);if(entry){decoded.delete(key);decoded.set(key,entry)}return entry}
+function trimDecoded(){let bytes=0;for(const im of decoded.values())bytes+=im.naturalWidth*im.naturalHeight*4;
+ for(const [key,im] of decoded){if(bytes<=256*1024*1024&&decoded.size<=8)break;if(im===$('big'))continue;bytes-=im.naturalWidth*im.naturalHeight*4;decoded.delete(key)}}
+function getDecoded(f,size){const key=imageKey(f,size),hit=touch(key);if(hit)return Promise.resolve(hit);if(pending.has(key))return pending.get(key);
+ const job=(async()=>{const url=await api.preview(f.path,size);if(!url)return null;const im=new Image();im.decoding='async';im.src=url;try{await im.decode()}catch{return null}decoded.set(key,im);trimDecoded();return im})().catch(()=>null).finally(()=>pending.delete(key));
+ pending.set(key,job);return job
+}
+function scheduleNeighbors(index,size){
+ const direction=lastIndex<0||index>=lastIndex?1:-1;lastIndex=index;
+ preloadQueue=[1,-1,2,-2,3].map(n=>visible[index+n*direction]).filter(Boolean).map(f=>({f,size}));
+ if(!preloadRunning)runPreload()
+}
+async function runPreload(){preloadRunning=true;try{while(preloadQueue.length){let {f,size}=preloadQueue.shift();await getDecoded(f,size);await new Promise(r=>setTimeout(r,0))}}finally{preloadRunning=false}}
+function displayImage(im){const old=$('big');if(old===im)return;im.id='big';old.removeAttribute('id');old.replaceWith(im)}
+async function showView(f){
+ const request=++viewRequest,size=previewSize();view=f;select(f);$('viewer').hidden=false;$('viewname').textContent=f.name;updateViewMeta();
+ const hit=touch(imageKey(f,size));if(hit){displayImage(hit);scheduleNeighbors(visible.indexOf(f),size);return}
+ const loading=getDecoded(f,size);scheduleNeighbors(visible.indexOf(f),size);
+ // Keep the current frame visible until the replacement has been decoded.
+ const im=await loading;if(request!==viewRequest||view!==f)return;
+ if(im)displayImage(im);else{const old=$('big');old.removeAttribute('src');status('Прев’ю недоступне для цього файлу')}
+}
+function closeView(){view=null;viewRequest++;preloadQueue=[];lastIndex=-1;$('viewer').hidden=true;pumpThumbs()}
+function step(n){let idx=visible.indexOf(view);if(idx<0&&selected.size)idx=visible.findIndex(f=>selected.has(f.path));let f=visible[idx+n];if(f){if(view)showView(f);else{select(f);document.querySelectorAll('.card')[idx+n]?.scrollIntoView({block:'nearest'})}}}
+function modal(title){let body=$('dialogbody');body.replaceChildren(el('h2','',title));$('dialog').showModal();return body}
+function action(body,label,fn){let b=el('button','menuitem',label);b.type='button';b.onclick=async()=>{try{await fn()}catch(e){status('Помилка: '+e.message)}};body.append(b)}
+function field(body,label,value=''){let l=el('label','',label),i=el('input');i.value=value;l.append(i);body.append(l);return i}
+$('open').onclick=$('browse').onclick=$('emptyOpen').onclick=()=>openFolder();
+$('refresh').onclick=()=>tab&&openFolder(tab.root,tab.recursive,false);
+$('recursive').onchange=()=>tab&&openFolder(tab.root,$('recursive').checked,false);
+$('search').oninput=render;$('sort').onchange=render;$('reverse').onclick=()=>{reverse=!reverse;$('reverse').textContent=reverse?'↓':'↑';render()};
+$('zoom').oninput=()=>$('grid').style.setProperty('--tile',$('zoom').value+'px');
+$('gridMode').onclick=closeView;$('previewMode').onclick=()=>{let f=visible.find(f=>selected.has(f.path))||visible[0];if(f)showView(f)};
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);$('closeView').onclick=closeView;
+document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{filter=b.dataset.filter;render()});
+palette.forEach((c,i)=>{let b=el('button','',names[i]);b.dataset.color=i;let d=el('i','dot');d.style.background=c;b.prepend(d);b.onclick=()=>{filter='color'+i;render()};$('colors').append(b)});
+$('info').onclick=async()=>{let f=view||tab?.files.find(f=>selected.has(f.path));if(!f){status('Виберіть фотографію');return}let b=modal('Метадані · '+f.name);let pre=el('pre','','Завантаження…');b.append(pre);let m=await api.meta(f.path);pre.textContent=JSON.stringify(m,null,2);let fields={};for(let [k,l] of Object.entries({Title:'Назва',Description:'Опис',Subject:'Ключові слова (через кому)',Creator:'Автор',Copyright:'Авторське право',City:'Місто',Country:'Країна'}))fields[k]=field(b,l,Array.isArray(m[k])?m[k].join(', '):m[k]||'');
+ action(b,'Зберегти поля в XMP для вибраних',async()=>{let data={};for(let [k,i] of Object.entries(fields))if(i.value)data[k]=['Subject','Creator'].includes(k)?i.value.split(',').map(s=>s.trim()):i.value;let errors=await api.xmp([...selected],data);status(errors.length?errors.join(' | '):'XMP збережено');$('dialog').close()})};
+$('actions').onclick=()=>{let b=modal('Дії з вибраними');action(b,'Позначити рейтингом ★',async()=>{$('dialog').close();await mark({rating:1})});action(b,'Очистити рейтинг і колір',async()=>{$('dialog').close();await mark({rating:0,color:0,tagged:false})});
+ for(let i=0;i<=5;i++)action(b,'Рейтинг '+i,async()=>{$('dialog').close();await mark({rating:i})});
+ for(let i=0;i<palette.length;i++)action(b,'Колір · '+names[i],async()=>{$('dialog').close();await mark({color:i})});
+ action(b,'Записати рейтинги й кольори в XMP',async()=>{let errors=[];for(let f of (tab?.files||[]).filter(f=>selected.has(f.path))){let labels=['','Red','Orange','Yellow','Green','Blue','Purple','Magenta'];errors.push(...await api.xmp([f.path],{Rating:f.rating||0,Label:labels[f.color||0]}))}$('dialog').close();status(errors.length?errors.join(' | '):'XMP збережено')});
+ for(let op of ['copy','move'])action(b,op==='copy'?'Копіювати до папки':'Перемістити до папки',async()=>{let r=await api.choose('folder');if(!r.length)return;let res=await api.files(op,[...selected],r[0]);$('dialog').close();status(JSON.stringify(res.filter(x=>x.error||x.warning))||'Готово');if(op==='move'&&tab)openFolder(tab.root,tab.recursive,false)});
+ action(b,'Перейменувати за шаблоном',async()=>{let d=modal; b.replaceChildren(el('h2','','Перейменування'));let pattern=field(b,'Шаблон ({n} — номер, {name} — назва)','Photo_{n}');action(b,'Застосувати',async()=>{let map={},n=0;for(let f of tab.files.filter(f=>selected.has(f.path)))map[f.name]=pattern.value.replaceAll('{n}',String(++n).padStart(4,'0')).replaceAll('{name}',f.name.slice(0,-f.ext.length-1))+'.'+f.ext;let r=await api.files('rename',[...selected],map);$('dialog').close();if(tab)await openFolder(tab.root,tab.recursive,false);status(r.some(x=>x.error)?JSON.stringify(r.filter(x=>x.error)):'Перейменовано')})});
+ action(b,'До кошика…',async()=>{b.replaceChildren(el('h2','','Перемістити вибрані файли до кошика?'));action(b,'Підтвердити',async()=>{let r=await api.trash([...selected]);$('dialog').close();if(tab)await openFolder(tab.root,tab.recursive,false);status(r.some(x=>x.error)?JSON.stringify(r.filter(x=>x.error)):'Готово')})});
+ action(b,'Показати у файловому менеджері',async()=>{let p=[...selected][0];if(p)await api.reveal(p);$('dialog').close()})};
+$('ingest').onclick=async()=>{let b=modal('Імпорт з папки або карти');let src='',dst='';let s=el('p','','Джерело не вибрано'),d=el('p','','Призначення не вибрано');b.append(s);action(b,'Вибрати джерело',async()=>{let r=await api.choose('folder');if(r.length){src=r[0];s.textContent=src}});b.append(d);action(b,'Вибрати призначення',async()=>{let r=await api.choose('folder');if(r.length){dst=r[0];d.textContent=dst}});action(b,'Копіювати файли',async()=>{if(!src||!dst){status('Виберіть обидві папки');return}let files=await api.scan(src,true);let r=await api.files('copy',files.map(f=>f.path),dst);$('dialog').close();await openFolder(dst);status('Імпортовано '+r.filter(x=>x.target).length+' · Помилок '+r.filter(x=>x.error).length)})};
+document.addEventListener('keydown',e=>{if($('dialog').open||['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName))return;
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='o'){e.preventDefault();openFolder();return}
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='a'){e.preventDefault();selected=new Set(visible.map(f=>f.path));render();return}
+ if(/^[0-5]$/.test(e.key)){mark({rating:Number(e.key)});return}
+ if(/^[6-9]$/.test(e.key)){mark({color:Number(e.key)-5});return}
+ if(e.code==='Space'){e.preventDefault();let f=view||tab?.files.find(f=>selected.has(f.path));if(f)mark({tagged:!f.tagged});return}
+ if(e.key==='Escape'){closeView();return}if(e.key==='Enter'&&!view){let f=visible.find(f=>selected.has(f.path));if(f)showView(f);return}
+ if(['ArrowRight','ArrowDown','ArrowLeft','ArrowUp'].includes(e.key)){e.preventDefault();step(['ArrowRight','ArrowDown'].includes(e.key)?1:-1)}
+});
+document.addEventListener('dragover',e=>e.preventDefault());document.addEventListener('drop',e=>{e.preventDefault();let f=e.dataTransfer.files[0];if(f){let p=api.droppedPath(f);if(p)openFolder(p)}});
+render();
+restoreFolder();
+
+$('updates').onclick=()=>api.checkUpdates();

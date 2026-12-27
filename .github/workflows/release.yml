@@ -1,0 +1,95 @@
+name: Release Framefold
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npx electron-builder --win nsis portable --x64 --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            dist/Framefold-*-setup.exe
+            dist/Framefold-*-setup.exe.blockmap
+            dist/Framefold-*-portable.exe
+            dist/latest.yml
+          if-no-files-found: error
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Build macOS
+        env:
+          CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          if [ -z "$CSC_LINK" ]; then export CSC_IDENTITY_AUTO_DISCOVERY=false; fi
+          npx electron-builder --mac zip dmg --"$ARCH" --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-${{ matrix.arch }}
+          path: |
+            dist/Framefold-*-mac-*.zip
+            dist/Framefold-*-mac-*.zip.blockmap
+            dist/Framefold-*-mac-*.dmg
+            dist/Framefold-*-mac-*.dmg.blockmap
+            dist/latest-mac.yml
+          if-no-files-found: error
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, mac]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Prepare release
+        run: |
+          test "${GITHUB_REF_NAME}" = "v$(node -p "require('./package.json').version")"
+          mkdir release
+          cp artifacts/windows/* release/
+          find artifacts/mac-arm64 artifacts/mac-x64 -type f ! -name latest-mac.yml -exec cp {} release/ \;
+          node scripts/merge-mac.cjs artifacts/mac-arm64 artifacts/mac-x64 release
+          test -f release/latest.yml && test -f release/latest-mac.yml
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --draft --title "Framefold $GITHUB_REF_NAME" --notes "Windows Portable, Windows installer and macOS builds. macOS automatic installation requires a signed build."
+          gh release upload "$GITHUB_REF_NAME" release/*
+          gh release edit "$GITHUB_REF_NAME" --draft=false

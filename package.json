@@ -1,0 +1,81 @@
+{
+  "name": "framefold",
+  "version": "0.2.0",
+  "description": "Cross-platform photo culling and metadata workspace",
+  "main": "main.js",
+  "scripts": {
+    "test": "node test-smoke.cjs",
+    "start": "electron .",
+    "ports": "electron-builder --dir",
+    "dist": "electron-builder",
+    "portable": "electron-builder --win portable --publish never",
+    "mac": "electron-builder --mac zip dmg --publish never",
+    "test:theme": "node test-theme.cjs",
+    "test:folder": "node test-last-folder.cjs",
+    "releaseBuild": "electron-builder --publish never"
+  },
+  "keywords": [],
+  "author": "Framefold contributors",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "electron-updater": "^6.8.11",
+    "exiftool-vendored": "^39.6.0",
+    "semver": "^7.8.6",
+    "sharp": "^0.35.6"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "js-yaml": "^5.6.1"
+  },
+  "build": {
+    "appId": "studio.framefold.app",
+    "productName": "Framefold",
+    "asarUnpack": [
+      "node_modules/exiftool-vendored*/**",
+      "node_modules/sharp/**",
+      "node_modules/@img/**"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "mac": {
+      "target": [
+        "zip",
+        "dmg"
+      ],
+      "category": "public.app-category.photography",
+      "artifactName": "Framefold-${version}-mac-${arch}.${ext}"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "kihachii",
+        "repo": "framefold-photo"
+      }
+    ],
+    "nsis": {
+      "artifactName": "Framefold-${version}-setup.exe"
+    },
+    "portable": {
+      "artifactName": "Framefold-${version}-portable.exe"
+    },
+    "electronUpdaterCompatibility": ">= 2.16",
+    "files": [
+      "**/*",
+      "!test-*.cjs",
+      "!scripts/**",
+      "!.github/**",
+      "!dist/**",
+      "!startup.*"
+    ]
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/kihachii/framefold-photo.git"
+  }
+}
