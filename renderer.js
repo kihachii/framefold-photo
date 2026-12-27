@@ -36,6 +36,34 @@ function select(f,e={}){if(e.shiftKey&&anchor){let a=visible.findIndex(x=>x.path
  document.querySelectorAll('.card').forEach(c=>c.classList.toggle('selected',selected.has(c.dataset.path)));status('Вибрано '+selected.size)}
 async function mark(patch){if(!selected.size&&view)selected.add(view.path);if(!selected.size)return;let paths=[...selected];await api.annotate(paths,patch);for(let t of tabs)for(let f of t.files)if(selected.has(f.path))Object.assign(f,patch);render();if(view)updateViewMeta()}
 function updateViewMeta(){if(view)$('viewmeta').textContent=view.name+' · '+('★'.repeat(view.rating||0))+' · '+names[view.color||0]}
+const photoMetadata=new Map();
+function formatPhotoValue(value){
+ if(value===undefined||value===null||value==='')return '';
+ if(Array.isArray(value))return value.map(formatPhotoValue).join(', ');
+ if(typeof value==='object')return value.rawValue||value.value||value.toISOString||'';
+ return String(value);
+}
+async function showPhotoInfo(f){
+ const body=$('photoInfoBody');body.textContent='Завантаження…';
+ let job=photoMetadata.get(f.path);
+ if(!job){job=api.meta(f.path).catch(()=>({}));photoMetadata.set(f.path,job);
+  if(photoMetadata.size>200)photoMetadata.delete(photoMetadata.keys().next().value)}
+ const m=await job;if(view!==f)return;
+ const date=formatPhotoValue(m.DateTimeOriginal||m.CreateDate);
+ const match=date.match(/(\d{4})[:-](\d{2})[:-](\d{2})[ T](\d{2}:\d{2}:\d{2})/);
+ const rows=[
+ ['Файл',f.name],['Дата',match?match[3]+'.'+match[2]+'.'+match[1]:date],['Час',match?match[4]:''],
+ ['Камера',m.Model],['Серійний №',m.SerialNumber||m.InternalSerialNumber],['Прошивка',m.FirmwareVersion],
+ ['Об’єктив',m.LensModel||m.LensID],['Фокусна відстань',m.FocalLength],['ISO',m.ISO],
+ ['Діафрагма',m.FNumber?'f/'+m.FNumber:''],['Витримка',m.ExposureTime],
+ ['Експокорекція',m.ExposureCompensation],['Спалах',m.Flash],['Режим',m.ExposureMode||m.ExposureProgram],
+ ['Фокус',m.FocusMode||m.AFMode],['Баланс білого',m.WhiteBalance],['Колірний профіль',m.ProfileDescription||m.ColorSpace],
+ ['Ширина',m.ImageWidth||m.ExifImageWidth],['Висота',m.ImageHeight||m.ExifImageHeight],
+ ['Широта',m.GPSLatitude],['Довгота',m.GPSLongitude],['Формат',f.ext.toUpperCase()],['Розмір',Math.round(f.size/1024)+' КБ']
+ ];
+ const list=el('dl','photoDetails');for(const [label,value] of rows){const text=formatPhotoValue(value);if(!text)continue;list.append(el('dt','',label),el('dd','',text))}
+ body.replaceChildren(list);
+}
 // Keep decoded images alive so adjacent frames can be displayed immediately.
 const decoded=new Map(), pending=new Map();
 let viewRequest=0,preloadQueue=[],preloadRunning=false,lastIndex=-1;
@@ -57,6 +85,7 @@ async function runPreload(){preloadRunning=true;try{while(preloadQueue.length){l
 function displayImage(im){const old=$('big');if(old===im)return;im.id='big';old.removeAttribute('id');old.replaceWith(im)}
 async function showView(f){
  const request=++viewRequest,size=previewSize();view=f;select(f);$('viewer').hidden=false;$('viewname').textContent=f.name;updateViewMeta();
+ showPhotoInfo(f);
  const hit=touch(imageKey(f,size));if(hit){displayImage(hit);scheduleNeighbors(visible.indexOf(f),size);return}
  const loading=getDecoded(f,size);scheduleNeighbors(visible.indexOf(f),size);
  // Keep the current frame visible until the replacement has been decoded.

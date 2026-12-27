@@ -59,3 +59,15 @@ header{flex-shrink:0}
  .titlebar>button{font-size:12px;padding:7px 6px;white-space:nowrap}
  .titlebar .captionControls button{width:28px}
 }
+
+.viewstage{display:flex;flex:1;min-height:0;min-width:0}
+.viewstage .viewimage{flex:1;min-width:0}
+.photoInfo{width:235px;flex-shrink:0;overflow:auto;border-left:1px solid #353943;border-right:0;padding:8px 12px}
+.photoInfo h3{margin:8px 0 14px;letter-spacing:1px}
+.photoDetails{margin:0;font-size:12px;overflow-wrap:anywhere}
+.photoDetails dt{color:#9ca6b5;margin-top:10px}
+.photoDetails dd{margin:2px 0 0;color:#e3e6ed;font-weight:500}
+:root[data-theme="light"] .photoInfo{border-color:#d4d9e1}
+:root[data-theme="light"] .photoDetails dt{color:#526074}
+:root[data-theme="light"] .photoDetails dd{color:#202733}
+@media(max-width:1050px){.photoInfo{width:185px}}
