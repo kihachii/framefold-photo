@@ -37,3 +37,25 @@ header{flex-shrink:0}
 @media(max-width:1050px){header{padding:0 12px;gap:6px}.brand{margin-right:8px}header button{padding:8px}aside{width:185px}footer span:last-child{display:none}}
 
 .brandIcon{width:32px;height:32px;vertical-align:middle;border-radius:8px;margin-right:4px}.brand small{margin-left:40px}
+
+/* The title bar shares the surface of the workspace. */
+.titlebar{ -webkit-app-region:drag; background:#20232a; border:0; padding-right:0; user-select:none }
+.titlebar button,.titlebar input,.titlebar .captionControls{-webkit-app-region:no-drag}
+.titlebar .brand{flex-shrink:0}
+.titlebar .captionControls{display:flex;align-self:stretch;align-items:stretch;gap:0;margin-left:8px}
+.captionControls button{width:42px;padding:0;border:0;border-radius:0;background:transparent;color:inherit;display:grid;place-items:center}
+.captionControls svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.4}
+.captionControls button:hover{background:#383e49}
+.captionControls #closeWindow:hover{background:#c42b38;color:white}
+:root[data-theme="light"] .titlebar{background:#fff}
+:root[data-theme="light"] .captionControls button{background:transparent;border:0}
+:root[data-theme="light"] .captionControls button:hover{background:#dce5ed}
+:root[data-theme="light"] .captionControls #closeWindow:hover{background:#c42b38;color:white}
+@media(max-width:1050px){.captionControls button{width:30px}.titlebar{padding-right:0;gap:4px}.titlebar .captionControls{margin-left:2px}}
+@media(max-width:1050px){
+ .titlebar .brand{font-size:17px;margin-right:4px}
+ .titlebar .brand small{font-size:8px;letter-spacing:.7px;margin-left:34px}
+ .titlebar .brandIcon{width:26px;height:26px}
+ .titlebar>button{font-size:12px;padding:7px 6px;white-space:nowrap}
+ .titlebar .captionControls button{width:28px}
+}

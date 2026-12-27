@@ -12,11 +12,18 @@ const ext=p=>path.extname(p).slice(1).toLowerCase();
 const hash=s=>crypto.createHash('sha256').update(s).digest('hex');
 let db={}, dbfile, cache, win, saveQueue=Promise.resolve();
 function persist(){const data=JSON.stringify(db);saveQueue=saveQueue.catch(()=>{}).then(async()=>{await fs.writeFile(dbfile+'.tmp',data);await fs.rename(dbfile+'.tmp',dbfile)});return saveQueue}
-function create(){const splash=new BrowserWindow({width:360,height:270,frame:false,resizable:false,alwaysOnTop:true,backgroundColor:'#17232b',icon:path.join(__dirname,'assets/icon.png'),webPreferences:{sandbox:true}});splash.loadFile('splash.html');win=new BrowserWindow({show:false,icon:path.join(__dirname,'assets/icon.png'),width:1440,height:900,minWidth:850,minHeight:560,backgroundColor:'#15171c',webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,nodeIntegration:false,sandbox:true}});win.once('ready-to-show',()=>{win.show();if(!splash.isDestroyed())splash.close()});win.loadFile('index.html');Menu.setApplicationMenu(null)}
+function create(){const splash=new BrowserWindow({width:360,height:270,frame:false,resizable:false,alwaysOnTop:true,backgroundColor:'#17232b',icon:path.join(__dirname,'assets/icon.png'),webPreferences:{sandbox:true}});splash.loadFile('splash.html');win=new BrowserWindow({frame:false,show:false,icon:path.join(__dirname,'assets/icon.png'),width:1440,height:900,minWidth:850,minHeight:560,backgroundColor:'#15171c',webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,nodeIntegration:false,sandbox:true}});win.once('ready-to-show',()=>{win.show();if(!splash.isDestroyed())splash.close()});win.loadFile('index.html');Menu.setApplicationMenu(null)}
 app.whenReady().then(async()=>{protocol.handle('frame-preview',request=>{let key=new URL(request.url).pathname.slice(1);if(!/^[a-f0-9]{64}$/.test(key))return new Response('Invalid key',{status:400});return net.fetch(pathToFileURL(path.join(cache,key+'.jpg')).toString())});dbfile=path.join(app.getPath('userData'),'annotations.json');cache=path.join(app.getPath('userData'),'previews');await fs.mkdir(cache,{recursive:true});try{db=JSON.parse(await fs.readFile(dbfile,'utf8'))}catch{}create();updater.setup();setTimeout(()=>updater.checkUpdates(),3000);app.on('activate',()=>{if(!BrowserWindow.getAllWindows().length)create()})});
 app.on('window-all-closed',()=>{if(process.platform!=='darwin')app.quit()});
 app.on('will-quit',()=>{exiftool.end()});
 ipcMain.handle('checkUpdates',()=>updater.checkUpdates(true));
+ipcMain.handle('window-control',(event,action)=>{
+ const window=BrowserWindow.fromWebContents(event.sender);if(!window)return;
+ if(action==='minimize')window.minimize();
+ if(action==='maximize')window.isMaximized()?window.unmaximize():window.maximize();
+ if(action==='close')window.close();
+ return window.isMaximized();
+});
 ipcMain.handle('choose',async(_,kind)=>{const r=await dialog.showOpenDialog(win,{properties:kind==='files'?['openFile','multiSelections']:['openDirectory']});return r.canceled?[]:r.filePaths});
 ipcMain.handle('scan',async(_,root,recursive=false)=>{
  const out=[];async function walk(dir){let entries;try{entries=await fs.readdir(dir,{withFileTypes:true})}catch(e){if(dir===root)throw e;return}

@@ -1,6 +1,6 @@
 {
   "name": "framefold",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "description": "Cross-platform photo culling and metadata workspace",
   "main": "main.js",
   "scripts": {
