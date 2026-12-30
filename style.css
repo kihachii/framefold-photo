@@ -96,3 +96,33 @@ header{flex-shrink:0}
 
 .captureTime{font-size:11px;color:#aab2bf;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 :root[data-theme="light"] .captureTime{color:#526074}
+
+/* Compact contact sheet and preview controls */
+.tools{gap:6px;padding:7px 10px}
+#colorKeys,#ratingKeys{display:flex;gap:2px;align-items:center}
+#colorKeys .colorKey{background:var(--swatch);color:#fff;border:1px solid #7778;border-radius:3px;padding:3px 5px;min-width:23px;height:24px;font-size:11px;text-shadow:0 1px 2px #0009}
+#colorKeys .colorKey:first-child{background:repeating-conic-gradient(#888 0 25%,#ccc 0 50%) 0/8px 8px;color:#222;text-shadow:none}
+#ratingKeys .ratingKey{padding:3px 5px;font-size:11px;height:24px;color:#dba43b}
+#grid{gap:5px;padding:6px;grid-template-columns:repeat(auto-fill,minmax(var(--tile,210px),1fr))}
+.card{border-radius:2px;background:#44474b;border-width:2px}
+.thumb{background:#343638;aspect-ratio:1/1;overflow:hidden}
+.thumb img{object-fit:contain}
+.cardtext{padding:4px 6px;text-align:center;background:#55585c;color:#fff}
+.cardtext .sub{justify-content:center;margin-top:3px}
+.card.selected{border-color:#79ddbc}
+:root[data-theme="light"] .cardtext{background:#e4e8ee;color:#263243}
+:root[data-theme="light"] .thumb{background:#d5dbe3}
+.viewimage{gap:3px;background:#343638}
+.viewimage #big{transition:transform .08s;transform-origin:center}
+.viewimage:has(.compareImage) #big,.compareImage{max-width:49%;object-fit:contain}
+#filmstrip{display:flex;gap:4px;overflow-x:auto;padding:5px 8px;background:#292c30;flex-shrink:0}
+.filmItem{padding:2px;flex:0 0 92px;border:2px solid transparent;border-radius:2px;overflow:hidden}
+.filmItem img{width:84px;height:64px;object-fit:contain;display:block}
+.filmItem span{font-size:9px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.filmItem.active,.viewbar button.active{border-color:#79ddbc;background:#304740}
+:root[data-theme="light"] #filmstrip{background:#e1e6ed}
+@media(max-height:650px){.filmItem img{height:42px}.filmItem{flex-basis:68px}.filmItem img{width:60px}}
+
+.viewimage{position:relative}
+.cropBox{position:absolute;border:2px solid #79ddbc;background:#79ddbc22;pointer-events:none}
+#histogram{width:100%;height:80px;background:#20262a;border-radius:4px}

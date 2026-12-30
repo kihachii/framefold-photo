@@ -1,5 +1,13 @@
 # Framefold
 
+## Керування контактним аркушем
+
+Клавіші 0–8 задають колір. 0 прибирає позначку, 1 червоний, 2 жовтий, 3 зелений, 4 синій, 5 рожевий, 6 блакитний, 7 коричневий, 8 чорний. Shift+0–5 задає рейтинг. Space відкриває перегляд, T перемикає відбір. У перегляді доступні стрічка кадрів, масштаб, поворот відображення та порівняння з сусіднім кадром. Поворот перегляду не змінює оригінал.
+
+Референси Camera Bits — [контактний аркуш](https://docs.camerabits.com/support/solutions/articles/48000207551-contact-sheets-an-overview), [перегляд](https://docs.camerabits.com/support/solutions/articles/48001252573-preview-window), [2-Up](https://docs.camerabits.com/support/solutions/articles/48000340032-viewing-2-up-previews), [кольорові класи](https://docs.camerabits.com/support/solutions/articles/48001142942), [меню](https://docs.camerabits.com/support/solutions/articles/48001282209-file-menu), [скорочення](https://docs.camerabits.com/support/solutions/articles/48000317837), [IPTC](https://docs.camerabits.com/support/solutions/articles/48000207623-using-the-metadata-iptc-template).
+
+Повний паритет із Photo Mechanic ще потребує кадрування, гістограми, керування редакторами, розширених шаблонів IPTC, кодових замін, експорту та мережевої передачі.
+
 ## Оновлення та релізи
 
 Застосунок перевіряє GitHub Releases після запуску. Кнопка «Оновлення» запускає перевірку вручну. Після підтвердження завантажується нова версія та пропонується перезапуск.

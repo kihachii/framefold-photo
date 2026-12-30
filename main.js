@@ -1,6 +1,6 @@
 const {app,BrowserWindow,ipcMain,dialog,shell,Menu,protocol,net}=require('electron');
 const {pathToFileURL}=require('node:url');
-protocol.registerSchemesAsPrivileged([{scheme:'frame-preview',privileges:{standard:true,secure:true,supportFetchAPI:true}}]);
+protocol.registerSchemesAsPrivileged([{scheme:'frame-preview',privileges:{standard:true,secure:true,supportFetchAPI:true,corsEnabled:true}}]);
 const fs=require('node:fs/promises'), path=require('node:path'), crypto=require('node:crypto');
 const {exiftool}=require('exiftool-vendored');
 const sharp=require('sharp');
@@ -13,7 +13,7 @@ const hash=s=>crypto.createHash('sha256').update(s).digest('hex');
 let db={}, dbfile, cache, win, saveQueue=Promise.resolve();
 function persist(){const data=JSON.stringify(db);saveQueue=saveQueue.catch(()=>{}).then(async()=>{await fs.writeFile(dbfile+'.tmp',data);await fs.rename(dbfile+'.tmp',dbfile)});return saveQueue}
 function create(){const splash=new BrowserWindow({width:360,height:270,frame:false,resizable:false,alwaysOnTop:true,backgroundColor:'#17232b',icon:path.join(__dirname,'assets/icon.png'),webPreferences:{sandbox:true}});splash.loadFile('splash.html');win=new BrowserWindow({frame:false,show:false,icon:path.join(__dirname,'assets/icon.png'),width:1440,height:900,minWidth:850,minHeight:560,backgroundColor:'#15171c',webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,nodeIntegration:false,sandbox:true}});win.once('ready-to-show',()=>{win.show();if(!splash.isDestroyed())splash.close()});win.loadFile('index.html');Menu.setApplicationMenu(null)}
-app.whenReady().then(async()=>{protocol.handle('frame-preview',request=>{let key=new URL(request.url).pathname.slice(1);if(!/^[a-f0-9]{64}$/.test(key))return new Response('Invalid key',{status:400});return net.fetch(pathToFileURL(path.join(cache,key+'.jpg')).toString())});dbfile=path.join(app.getPath('userData'),'annotations.json');cache=path.join(app.getPath('userData'),'previews');await fs.mkdir(cache,{recursive:true});try{db=JSON.parse(await fs.readFile(dbfile,'utf8'))}catch{}create();updater.setup();setTimeout(()=>updater.checkUpdates(),3000);setInterval(()=>updater.checkUpdates(),3600000).unref();app.on('activate',()=>{if(!BrowserWindow.getAllWindows().length)create()})});
+app.whenReady().then(async()=>{protocol.handle('frame-preview',request=>{let key=new URL(request.url).pathname.slice(1);if(!/^[a-f0-9]{64}$/.test(key))return new Response('Invalid key',{status:400});return net.fetch(pathToFileURL(path.join(cache,key+'.jpg')).toString()).then(r=>{const headers=new Headers(r.headers);headers.set('Access-Control-Allow-Origin','*');return new Response(r.body,{status:r.status,headers})})});dbfile=path.join(app.getPath('userData'),'annotations.json');cache=path.join(app.getPath('userData'),'previews');await fs.mkdir(cache,{recursive:true});try{db=JSON.parse(await fs.readFile(dbfile,'utf8'))}catch{}await migrateColors();create();updater.setup();setTimeout(()=>updater.checkUpdates(),3000);setInterval(()=>updater.checkUpdates(),3600000).unref();app.on('activate',()=>{if(!BrowserWindow.getAllWindows().length)create()})});
 app.on('window-all-closed',()=>{if(process.platform!=='darwin')app.quit()});
 app.on('will-quit',()=>{exiftool.end()});
 ipcMain.handle('checkUpdates',()=>updater.checkUpdates(true));
@@ -54,5 +54,13 @@ ipcMain.handle('files',async(_,op,items,dest)=>{const results=[];for(const p of 
  if(db[p]){db[target]={...db[p]};if(op!=='copy')delete db[p]}results.push({path:p,target})}catch(e){results.push({path:p,error:e.message})}}await persist();return results});
 ipcMain.handle('trash',async(_,items)=>{const r=[];for(const p of items){try{await shell.trashItem(p);delete db[p];r.push({path:p})}catch(e){r.push({path:p,error:e.message})}}await persist();return r});
 ipcMain.handle('reveal',(_,p)=>shell.showItemInFolder(p));
-ipcMain.handle('ratingInfo',async(_,p)=>{try{let t=await exiftool.read(p);const side=p.slice(0,-path.extname(p).length)+'.xmp';try{await fs.access(side);t={...t,...await exiftool.read(side)}}catch{}let labels=['','red','orange','yellow','green','blue','purple','magenta'];let label=String(t.Label||'').toLowerCase();const date=t.DateTimeOriginal||t.CreateDate;let captureTime=typeof date?.toMillis==='function'?date.toMillis():null;if(!Number.isFinite(captureTime))captureTime=null;return {rating:Math.max(0,Math.min(5,Number(t.Rating)||0)),color:Math.max(0,labels.indexOf(label)),tagged:false,captureTime}}catch{return {captureTime:null}}});
+ipcMain.handle('ratingInfo',async(_,p)=>{try{let t=await exiftool.read(p);const side=p.slice(0,-path.extname(p).length)+'.xmp';try{await fs.access(side);t={...t,...await exiftool.read(side)}}catch{}let labels=['','red','yellow','green','blue','magenta','cyan','brown','black'];let label=String(t.Label||'').toLowerCase();if(label==='orange')label='yellow';if(label==='purple'||label==='pink')label='magenta';const date=t.DateTimeOriginal||t.CreateDate;let captureTime=typeof date?.toMillis==='function'?date.toMillis():null;if(!Number.isFinite(captureTime))captureTime=null;return {rating:Math.max(0,Math.min(5,Number(t.Rating)||0)),color:Math.max(0,labels.indexOf(label)),tagged:false,captureTime}}catch{return {captureTime:null}}});
 ipcMain.handle('begin-update',()=>updater.beginUpdate());
+
+async function migrateColors(){
+ const marker=path.join(app.getPath('userData'),'color-classes-v2');
+ try{await fs.access(marker);return}catch{}
+ const mapping=[0,1,2,2,3,4,5,5];
+ for(const entry of Object.values(db))if(Number.isInteger(entry.color))entry.color=mapping[entry.color]??0;
+ await persist();await fs.writeFile(marker,'2');
+}

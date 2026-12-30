@@ -1,6 +1,6 @@
 const $=id=>document.getElementById(id), api=window.frame;
-const palette=['#777f8d','#e76868','#eaa35b','#e4c85a','#68bb80','#62a8e8','#a68ae4','#dc82b3'];
-const names=['Без кольору','Червоний','Помаранчевий','Жовтий','Зелений','Синій','Фіолетовий','Рожевий'];
+const palette=['transparent','#ef4545','#f5df35','#19cb65','#3855ef','#ed53c7','#51e4ed','#865329','#171717'];
+const names=['Без кольору','Червоний','Жовтий','Зелений','Синій','Рожевий','Блакитний','Коричневий','Чорний'];
 let tabs=[],tab=null,filter='all',reverse=false,selected=new Set(),anchor=null,view=null,visible=[],seq=0;
 const el=(tag,cls,txt)=>{let e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e};
 const status=s=>$('status').textContent=s;
@@ -79,7 +79,7 @@ function touch(key){let entry=decoded.get(key);if(entry){decoded.delete(key);dec
 function trimDecoded(){let bytes=0;for(const im of decoded.values())bytes+=im.naturalWidth*im.naturalHeight*4;
  for(const [key,im] of decoded){if(bytes<=256*1024*1024&&decoded.size<=8)break;if(im===$('big'))continue;bytes-=im.naturalWidth*im.naturalHeight*4;decoded.delete(key)}}
 function getDecoded(f,size){const key=imageKey(f,size),hit=touch(key);if(hit)return Promise.resolve(hit);if(pending.has(key))return pending.get(key);
- const job=(async()=>{const url=await api.preview(f.path,size);if(!url)return null;const im=new Image();im.decoding='async';im.src=url;try{await im.decode()}catch{return null}decoded.set(key,im);trimDecoded();return im})().catch(()=>null).finally(()=>pending.delete(key));
+ const job=(async()=>{const url=await api.preview(f.path,size);if(!url)return null;const im=new Image();im.decoding='async';im.crossOrigin='anonymous';im.src=url;try{await im.decode()}catch{return null}decoded.set(key,im);trimDecoded();return im})().catch(()=>null).finally(()=>pending.delete(key));
  pending.set(key,job);return job
 }
 function scheduleNeighbors(index,size){
@@ -88,17 +88,17 @@ function scheduleNeighbors(index,size){
  if(!preloadRunning)runPreload()
 }
 async function runPreload(){preloadRunning=true;try{while(preloadQueue.length){let {f,size}=preloadQueue.shift();await getDecoded(f,size);await new Promise(r=>setTimeout(r,0))}}finally{preloadRunning=false}}
-function displayImage(im){const old=$('big');if(old===im)return;im.id='big';old.removeAttribute('id');old.replaceWith(im)}
+function displayImage(im){const old=$('big');if(old===im)return;im.id='big';old.removeAttribute('id');old.replaceWith(im);drawHistogram(im);if(view?.crop)requestAnimationFrame(()=>drawCrop({x:view.crop.x,y:view.crop.y},{x:view.crop.x+view.crop.width,y:view.crop.y+view.crop.height}))}
 async function showView(f){
- const request=++viewRequest,size=previewSize();view=f;select(f);$('viewer').hidden=false;$('viewname').textContent=f.name;updateViewMeta();
- showPhotoInfo(f);
+ cropBox?.remove();cropBox=null;const request=++viewRequest,size=previewSize();view=f;select(f);$('viewer').hidden=false;$('viewname').textContent=f.name;updateViewMeta();
+ showPhotoInfo(f);renderFilmstrip(f);
  const hit=touch(imageKey(f,size));if(hit){displayImage(hit);scheduleNeighbors(visible.indexOf(f),size);return}
  const loading=getDecoded(f,size);scheduleNeighbors(visible.indexOf(f),size);
  // Keep the current frame visible until the replacement has been decoded.
  const im=await loading;if(request!==viewRequest||view!==f)return;
  if(im)displayImage(im);else{const old=$('big');old.removeAttribute('src');status('Прев’ю недоступне для цього файлу')}
 }
-function closeView(){view=null;viewRequest++;preloadQueue=[];lastIndex=-1;$('viewer').hidden=true;pumpThumbs()}
+function closeView(){cropBox?.remove();cropBox=null;view=null;viewRequest++;preloadQueue=[];lastIndex=-1;$('viewer').hidden=true;pumpThumbs()}
 function step(n){let idx=visible.indexOf(view);if(idx<0&&selected.size)idx=visible.findIndex(f=>selected.has(f.path));let f=visible[idx+n];if(f){if(view)showView(f);else{select(f);document.querySelectorAll('.card')[idx+n]?.scrollIntoView({block:'nearest'})}}}
 function modal(title){let body=$('dialogbody');body.replaceChildren(el('h2','',title));$('dialog').showModal();return body}
 function action(body,label,fn){let b=el('button','menuitem',label);b.type='button';b.onclick=async()=>{try{await fn()}catch(e){status('Помилка: '+e.message)}};body.append(b)}
@@ -117,18 +117,19 @@ $('info').onclick=async()=>{let f=view||tab?.files.find(f=>selected.has(f.path))
 $('actions').onclick=()=>{let b=modal('Дії з вибраними');action(b,'Позначити рейтингом ★',async()=>{$('dialog').close();await mark({rating:1})});action(b,'Очистити рейтинг і колір',async()=>{$('dialog').close();await mark({rating:0,color:0,tagged:false})});
  for(let i=0;i<=5;i++)action(b,'Рейтинг '+i,async()=>{$('dialog').close();await mark({rating:i})});
  for(let i=0;i<palette.length;i++)action(b,'Колір · '+names[i],async()=>{$('dialog').close();await mark({color:i})});
- action(b,'Записати рейтинги й кольори в XMP',async()=>{let errors=[];for(let f of (tab?.files||[]).filter(f=>selected.has(f.path))){let labels=['','Red','Orange','Yellow','Green','Blue','Purple','Magenta'];errors.push(...await api.xmp([f.path],{Rating:f.rating||0,Label:labels[f.color||0]}))}$('dialog').close();status(errors.length?errors.join(' | '):'XMP збережено')});
+ action(b,'Записати рейтинги й кольори в XMP',async()=>{let errors=[];for(let f of (tab?.files||[]).filter(f=>selected.has(f.path))){let labels=['','Red','Yellow','Green','Blue','Magenta','Cyan','Brown','Black'];errors.push(...await api.xmp([f.path],{Rating:f.rating||0,Label:labels[f.color||0]}))}$('dialog').close();status(errors.length?errors.join(' | '):'XMP збережено')});
  for(let op of ['copy','move'])action(b,op==='copy'?'Копіювати до папки':'Перемістити до папки',async()=>{let r=await api.choose('folder');if(!r.length)return;let res=await api.files(op,[...selected],r[0]);$('dialog').close();status(JSON.stringify(res.filter(x=>x.error||x.warning))||'Готово');if(op==='move'&&tab)openFolder(tab.root,tab.recursive,false)});
  action(b,'Перейменувати за шаблоном',async()=>{let d=modal; b.replaceChildren(el('h2','','Перейменування'));let pattern=field(b,'Шаблон ({n} — номер, {name} — назва)','Photo_{n}');action(b,'Застосувати',async()=>{let map={},n=0;for(let f of tab.files.filter(f=>selected.has(f.path)))map[f.name]=pattern.value.replaceAll('{n}',String(++n).padStart(4,'0')).replaceAll('{name}',f.name.slice(0,-f.ext.length-1))+'.'+f.ext;let r=await api.files('rename',[...selected],map);$('dialog').close();if(tab)await openFolder(tab.root,tab.recursive,false);status(r.some(x=>x.error)?JSON.stringify(r.filter(x=>x.error)):'Перейменовано')})});
  action(b,'До кошика…',async()=>{b.replaceChildren(el('h2','','Перемістити вибрані файли до кошика?'));action(b,'Підтвердити',async()=>{let r=await api.trash([...selected]);$('dialog').close();if(tab)await openFolder(tab.root,tab.recursive,false);status(r.some(x=>x.error)?JSON.stringify(r.filter(x=>x.error)):'Готово')})});
  action(b,'Показати у файловому менеджері',async()=>{let p=[...selected][0];if(p)await api.reveal(p);$('dialog').close()})};
 $('ingest').onclick=async()=>{let b=modal('Імпорт з папки або карти');let src='',dst='';let s=el('p','','Джерело не вибрано'),d=el('p','','Призначення не вибрано');b.append(s);action(b,'Вибрати джерело',async()=>{let r=await api.choose('folder');if(r.length){src=r[0];s.textContent=src}});b.append(d);action(b,'Вибрати призначення',async()=>{let r=await api.choose('folder');if(r.length){dst=r[0];d.textContent=dst}});action(b,'Копіювати файли',async()=>{if(!src||!dst){status('Виберіть обидві папки');return}let files=await api.scan(src,true);let r=await api.files('copy',files.map(f=>f.path),dst);$('dialog').close();await openFolder(dst);status('Імпортовано '+r.filter(x=>x.target).length+' · Помилок '+r.filter(x=>x.error).length)})};
-document.addEventListener('keydown',e=>{if($('dialog').open||['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName))return;
+document.addEventListener('keydown',e=>{if(document.querySelector('dialog[open]')||['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName))return;
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='o'){e.preventDefault();openFolder();return}
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='a'){e.preventDefault();selected=new Set(visible.map(f=>f.path));render();return}
- if(/^[0-5]$/.test(e.key)){mark({rating:Number(e.key)});return}
- if(/^[6-9]$/.test(e.key)){mark({color:Number(e.key)-5});return}
- if(e.code==='Space'){e.preventDefault();let f=view||tab?.files.find(f=>selected.has(f.path));if(f)mark({tagged:!f.tagged});return}
+ if(e.shiftKey&&/^Digit[0-5]$/.test(e.code)){e.preventDefault();mark({rating:Number(e.code.slice(-1))});return}
+ if(/^[0-8]$/.test(e.key)){e.preventDefault();mark({color:Number(e.key)});return}
+ if(e.code==='Space'){e.preventDefault();if(view)closeView();else{let f=visible.find(f=>selected.has(f.path));if(f)showView(f)}return}
+ if(e.key.toLowerCase()==='t'){let f=view||tab?.files.find(f=>selected.has(f.path));if(f)mark({tagged:!f.tagged});return}
  if(e.key==='Escape'){closeView();return}if(e.key==='Enter'&&!view){let f=visible.find(f=>selected.has(f.path));if(f)showView(f);return}
  if(['ArrowRight','ArrowDown','ArrowLeft','ArrowUp'].includes(e.key)){e.preventDefault();step(['ArrowRight','ArrowDown'].includes(e.key)?1:-1)}
 });
@@ -161,3 +162,76 @@ window.updates.onState(state=>{
 });
 $('beginUpdate').onclick=()=>window.updates.begin();
 $('laterUpdate').onclick=$('dismissUpdate').onclick=()=>updateDialog.close();
+
+let zoomFactor=1,rotation=0,compare=false,filmGeneration=0;
+function applyViewTransform(){
+ const image=$('big');if(image){image.style.transform='scale('+zoomFactor+') rotate('+rotation+'deg)'}
+}
+function renderFilmstrip(f){
+ const strip=$('filmstrip'),generation=++filmGeneration,index=visible.indexOf(f);
+ strip.replaceChildren();
+ for(let i=Math.max(0,index-12);i<Math.min(visible.length,index+13);i++){
+  const item=visible[i],b=el('button','filmItem'+(item===f?' active':'')),im=el('img');b.title=item.name;b.append(im,el('span','',item.name));b.onclick=()=>showView(item);strip.append(b);
+  api.preview(item.path,180).then(url=>{if(url&&generation===filmGeneration)im.src=url}).catch(()=>{});
+ }
+ strip.querySelector('.active')?.scrollIntoView({block:'nearest',inline:'center'});
+ zoomFactor=1;rotation=0;applyViewTransform();
+ if(compare)updateCompare(f);
+}
+async function updateCompare(f){
+ let image=$('compareImage');if(!compare){image?.remove();return}
+ if(!image){image=el('img','compareImage');image.id='compareImage';document.querySelector('.viewimage').append(image)}
+ const next=visible[visible.indexOf(f)+1]||visible[visible.indexOf(f)-1];
+ if(next){let url=await api.preview(next.path,2400);if(compare&&view===f&&url)image.src=url}
+}
+$('zoomIn').onclick=()=>{zoomFactor=Math.min(5,zoomFactor+.25);applyViewTransform()};
+$('zoomOut').onclick=()=>{zoomFactor=Math.max(.5,zoomFactor-.25);applyViewTransform()};
+$('fitView').onclick=()=>{zoomFactor=1;rotation=0;applyViewTransform()};
+$('rotateView').onclick=()=>{rotation=(rotation+90)%360;applyViewTransform()};
+$('compareView').onclick=()=>{compare=!compare;$('compareView').classList.toggle('active',compare);if(view)updateCompare(view)};
+palette.forEach((color,i)=>{
+ const b=el('button','colorKey',String(i));b.title=names[i]+' ('+i+')';b.style.setProperty('--swatch',color);b.onclick=()=>mark({color:i});$('colorKeys').append(b)
+});
+for(let i=0;i<=5;i++){const b=el('button','ratingKey',i?'★'.repeat(i):'☆');b.title='Рейтинг '+i;b.onclick=()=>mark({rating:i});$('ratingKeys').append(b)}
+
+$('previewInfo').onclick=()=>$('info').click();
+$('previewCopy').onclick=async()=>{if(!view)return;let r=await api.choose('folder');if(r.length){let result=await api.files('copy',[view.path],r[0]);status(result.some(x=>x.error)?result[0].error:'Скопійовано')}};
+$('previewTrash').onclick=()=>{if(!view)return;let f=view,b=modal('Перемістити фото до кошика?');b.append(el('p','',f.name));action(b,'До кошика',async()=>{let r=await api.trash([f.path]);$('dialog').close();if(r.some(x=>x.error)){status(r[0].error);return}closeView();if(tab)await openFolder(tab.root,tab.recursive,false)})};
+document.addEventListener('keydown',e=>{
+ if(document.querySelector('dialog[open]')||['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName))return;
+ if(e.key==='['||e.key===']'){if(view){rotation=(rotation+(e.key===']'?90:270))%360;applyViewTransform()}}
+ if(e.key.toLowerCase()==='f'&&view){if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen().catch(()=>{})}
+});
+
+function drawHistogram(image){
+ try{
+  const canvas=document.createElement('canvas');canvas.width=128;canvas.height=128;const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,0,0,128,128);
+  const data=ctx.getImageData(0,0,128,128).data,bins=new Array(256).fill(0);
+  for(let i=0;i<data.length;i+=4)bins[Math.round(.2126*data[i]+.7152*data[i+1]+.0722*data[i+2])]++;
+  const out=$('histogram'),c=out.getContext('2d'),max=Math.max(...bins.slice(1,255),1);c.clearRect(0,0,out.width,out.height);c.fillStyle='#79ddbc';
+  bins.forEach((n,i)=>{let h=Math.min(out.height,n/max*out.height);c.fillRect(i*out.width/256,out.height-h,1,h)});
+ }catch{}
+}
+let cropActive=false,cropStart=null,cropBox=null;
+function cropPoint(e){
+ const r=$('big').getBoundingClientRect();return {x:Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),y:Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))}
+}
+function drawCrop(a,b){
+ const stage=document.querySelector('.viewimage'),r=$('big').getBoundingClientRect(),s=stage.getBoundingClientRect();
+ if(!cropBox){cropBox=el('div','cropBox');stage.append(cropBox)}
+ Object.assign(cropBox.style,{left:r.left-s.left+Math.min(a.x,b.x)*r.width+'px',top:r.top-s.top+Math.min(a.y,b.y)*r.height+'px',width:Math.abs(a.x-b.x)*r.width+'px',height:Math.abs(a.y-b.y)*r.height+'px'});
+}
+$('cropView').onclick=()=>{
+ cropActive=!cropActive;$('cropView').classList.toggle('active',cropActive);
+ if(!cropActive){cropBox?.remove();cropBox=null;cropStart=null}
+ else status('Протягніть по фото для кадрування');
+};
+const stage=document.querySelector('.viewimage');
+stage.addEventListener('pointerdown',e=>{if(!cropActive||!view||e.target!==$('big'))return;cropStart=cropPoint(e);stage.setPointerCapture(e.pointerId);drawCrop(cropStart,cropStart)});
+stage.addEventListener('pointermove',e=>{if(cropStart)drawCrop(cropStart,cropPoint(e))});
+stage.addEventListener('pointerup',async e=>{
+ if(!cropStart||!view)return;let a=cropStart,b=cropPoint(e);cropStart=null;cropActive=false;$('cropView').classList.remove('active');
+ let crop={x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),width:Math.abs(a.x-b.x),height:Math.abs(a.y-b.y)};
+ cropBox?.remove();cropBox=null;if(crop.width<.02||crop.height<.02)return;
+ await api.annotate([view.path],{crop});view.crop=crop;drawCrop({x:crop.x,y:crop.y},{x:crop.x+crop.width,y:crop.y+crop.height});status('Рамку кадрування збережено локально');
+});
