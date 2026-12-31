@@ -1,10 +1,10 @@
 {
   "name": "framefold",
-  "version": "0.2.13",
+  "version": "0.3.0",
   "description": "Cross-platform photo culling and metadata workspace",
   "main": "main.js",
   "scripts": {
-    "test": "node test-smoke.cjs",
+    "test": "node test-smoke.cjs && node test-transfer.cjs && node test-transfer-metadata.cjs && node --test test-updates.cjs test-release.cjs",
     "start": "electron .",
     "ports": "electron-builder --dir",
     "dist": "electron-builder",
@@ -19,7 +19,8 @@
     "preports": "node scripts/clean-dist.cjs",
     "prereleaseBuild": "node scripts/clean-dist.cjs",
     "windows": "electron-builder --win nsis --x64 --publish never",
-    "prewindows": "node scripts/clean-dist.cjs"
+    "prewindows": "node scripts/clean-dist.cjs",
+    "test:ui": "node test-folder-index.cjs && node test-navigation.cjs && node test-theme.cjs && node test-last-folder.cjs"
   },
   "keywords": [],
   "author": "Framefold contributors",
@@ -84,14 +85,23 @@
     },
     "electronUpdaterCompatibility": ">= 2.16",
     "files": [
-      "**/*",
-      "!test-*.cjs",
-      "!scripts/**",
-      "!.github/**",
-      "!dist/**",
-      "!startup.*"
+      "index.html",
+      "main.js",
+      "preload.js",
+      "renderer.js",
+      "context-menu.js",
+      "transfer-ui.js",
+      "transfer.cjs",
+      "theme.js",
+      "updater.js",
+      "style.css",
+      "splash.html",
+      "splash.css",
+      "assets/icon.png",
+      "assets/icon.ico",
+      "assets/icon.icns"
     ],
-    "afterPack": "electron-sparkle/electron-builder"
+    "afterPack": "./scripts/after-pack.cjs"
   },
   "repository": {
     "type": "git",

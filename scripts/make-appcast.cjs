@@ -11,4 +11,7 @@ const items=['arm64','x64'].map(arch=>{
  const hardware=arch==='arm64'?'<sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>':'';
  return `<item><title>Framefold ${version} (${arch})</title><sparkle:version>${version}</sparkle:version><sparkle:shortVersionString>${version}</sparkle:shortVersionString>${hardware}<enclosure url="${base+name}" sparkle:edSignature="${sig}" length="${data.length}" type="application/octet-stream" /></item>`;
 });
-fs.writeFileSync(path.join(dir,'appcast.xml'),`<?xml version="1.0" encoding="utf-8"?><rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle"><channel><title>Framefold</title>${items.join('')}</channel></rss>`);
+const feed=entries=>`<?xml version="1.0" encoding="utf-8"?><rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle"><channel><title>Framefold</title>${entries.join('')}</channel></rss>`;
+for(const [i,arch] of ['arm64','x64'].entries())fs.writeFileSync(path.join(dir,'appcast-'+arch+'.xml'),feed([items[i]]));
+// Existing installations may still use the original shared feed.
+fs.writeFileSync(path.join(dir,'appcast.xml'),feed(items));

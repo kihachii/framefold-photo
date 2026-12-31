@@ -16,7 +16,24 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      - run: npx electron-builder --win nsis --x64 --publish never
+      - name: Build Windows installer
+        shell: pwsh
+        env:
+          WIN_CERT: ${{ secrets.WIN_CSC_LINK }}
+          WIN_CERT_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+        run: |
+          if ($env:WIN_CERT) {
+            $env:CSC_LINK = $env:WIN_CERT
+            $env:CSC_KEY_PASSWORD = $env:WIN_CERT_PASSWORD
+          }
+          npx electron-builder --win nsis --x64 --publish never
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify packaged Windows app
+        shell: pwsh
+        run: |
+          $process = Start-Process -FilePath "dist/win-unpacked/Framefold.exe" -ArgumentList "--framefold-smoke" -PassThru
+          if (!$process.WaitForExit(60000)) { $process.Kill(); throw "Smoke test timed out" }
+          if ($process.ExitCode -ne 0) { throw "Smoke test failed: $($process.ExitCode)" }
       - uses: actions/upload-artifact@v4
         with:
           name: windows
@@ -30,7 +47,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-15-intel
+          - runner: macos-15
             arch: arm64
           - runner: macos-15-intel
             arch: x64
@@ -42,10 +59,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Verify native architecture
+        env:
+          EXPECTED_ARCH: ${{ matrix.arch }}
+        run: node -e "if(process.arch!==process.env.EXPECTED_ARCH)throw Error('Unexpected architecture '+process.arch)"
       - run: npm test
-      - name: Install Apple Silicon native dependencies
-        if: matrix.arch == 'arm64'
-        run: npm ci --cpu=arm64 --os=darwin
       - name: Build macOS
         env:
           MAC_CERT: ${{ secrets.MAC_CSC_LINK }}
@@ -56,12 +74,28 @@ jobs:
           ARCH: ${{ matrix.arch }}
         run: |
           if [ -n "$MAC_CERT" ]; then
+            test -n "$MAC_CERT_PASSWORD" && test -n "$NOTARY_ID" && test -n "$NOTARY_PASSWORD" && test -n "$NOTARY_TEAM" || { echo "Incomplete signing credentials"; exit 1; }
             export CSC_LINK="$MAC_CERT" CSC_KEY_PASSWORD="$MAC_CERT_PASSWORD"
             if [ -n "$NOTARY_ID" ]; then export APPLE_ID="$NOTARY_ID" APPLE_APP_SPECIFIC_PASSWORD="$NOTARY_PASSWORD" APPLE_TEAM_ID="$NOTARY_TEAM"; fi
+            npx electron-builder --mac zip dmg --"$ARCH" --publish never
           else
             export CSC_IDENTITY_AUTO_DISCOVERY=false
+            npx electron-builder --mac zip dmg --"$ARCH" --config.mac.identity=- --config.mac.hardenedRuntime=false --publish never
           fi
-          npx electron-builder --mac zip dmg --"$ARCH" --publish never
+      - name: Verify packaged macOS app
+        env:
+          ARCH: ${{ matrix.arch }}
+          MAC_CERT: ${{ secrets.MAC_CSC_LINK }}
+        run: |
+          if [ "$ARCH" = arm64 ]; then app="dist/mac-arm64/Framefold.app"; else app="dist/mac/Framefold.app"; fi
+          npx electron-sparkle doctor --app "$app"
+          lipo -verify_arch "$ARCH" "$app/Contents/MacOS/Framefold"
+          "$app/Contents/MacOS/Framefold" --framefold-smoke
+          codesign --verify --deep --strict "$app"
+          if [ -n "$MAC_CERT" ]; then
+            spctl --assess --type execute --verbose "$app"
+            xcrun stapler validate "$app"
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: mac-${{ matrix.arch }}
@@ -99,7 +133,17 @@ jobs:
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
+          MAC_CERT: ${{ secrets.MAC_CSC_LINK }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --draft --title "Framefold $GITHUB_REF_NAME" --notes "Windows NSIS installer and macOS DMG installers. ZIP archives are used by Sparkle."
+          if [ -n "$MAC_CERT" ]; then
+            notes="Windows NSIS installer and notarized macOS DMG installers. ZIP archives are used by Sparkle."
+          else
+            notes="Testing release. macOS DMGs are ad-hoc signed and not notarized by Apple. Gatekeeper may warn on first launch. Select arm64 for Apple Silicon or x64 for Intel. ZIP archives are used by Sparkle."
+          fi
+          gh release create "$GITHUB_REF_NAME" --draft --title "Framefold $GITHUB_REF_NAME" --notes "$notes"
           gh release upload "$GITHUB_REF_NAME" release/*
-          gh release edit "$GITHUB_REF_NAME" --draft=false
+          if [ -n "$MAC_CERT" ]; then
+            gh release edit "$GITHUB_REF_NAME" --draft=false
+          else
+            gh release edit "$GITHUB_REF_NAME" --draft=false --prerelease --latest=false
+          fi
