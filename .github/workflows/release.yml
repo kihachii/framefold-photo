@@ -89,7 +89,8 @@ jobs:
         run: |
           if [ "$ARCH" = arm64 ]; then app="dist/mac-arm64/Framefold.app"; else app="dist/mac/Framefold.app"; fi
           npx electron-sparkle doctor --app "$app"
-          lipo -verify_arch "$ARCH" "$app/Contents/MacOS/Framefold"
+          if [ "$ARCH" = x64 ]; then cpu=x86_64; else cpu=arm64; fi
+          lipo "$app/Contents/MacOS/Framefold" -verify_arch "$cpu"
           "$app/Contents/MacOS/Framefold" --framefold-smoke
           codesign --verify --deep --strict "$app"
           if [ -n "$MAC_CERT" ]; then
